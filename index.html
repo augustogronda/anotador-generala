@@ -223,13 +223,18 @@
       <div class="flex items-center justify-between sm:justify-start gap-2">
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="text-[var(--muted-foreground)] shrink-0">Turno:</span>
+          <button type="button" onclick="prevTurn()"
+            class="h-8 w-8 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] active:scale-95 transition flex items-center justify-center font-bold shrink-0"
+            title="Volver al jugador anterior" aria-label="Turno anterior">
+            ←
+          </button>
           <button type="button" onclick="scrollToCurrentTurn()"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] max-w-[140px] sm:max-w-[180px] active:scale-95 transition"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] max-w-[125px] sm:max-w-[180px] active:scale-95 transition min-w-0"
             title="Ir a la columna del jugador actual">
             <span id="current-turn-badge" class="truncate">—</span>
           </button>
           <button type="button" onclick="nextTurn()"
-            class="h-7 w-8 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] active:scale-95 transition flex items-center justify-center font-bold"
+            class="h-8 w-8 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] active:scale-95 transition flex items-center justify-center font-bold shrink-0"
             title="Pasar al siguiente jugador" aria-label="Siguiente turno">
             →
           </button>
@@ -302,8 +307,13 @@
     </footer>
   </div>
 
-  <!-- Toast Notification -->
-  <div id="toast" class="fixed bottom-12 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl text-xs font-semibold bg-[var(--foreground)] text-[var(--background)] shadow-lg whitespace-nowrap max-w-[90vw] truncate">
+  <!-- Toast / Undo Snackbar -->
+  <div id="toast" class="fixed bottom-12 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--foreground)] text-[var(--background)] shadow-xl max-w-[92vw]">
+    <span id="toast-msg" class="truncate"></span>
+    <button id="toast-undo-btn" type="button" onclick="undoLast()"
+      class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-bold active:scale-95 transition">
+      ↶ Deshacer
+    </button>
   </div>
 
   <!-- Score Picker Modal (Bottom sheet on mobile) -->
@@ -892,12 +902,17 @@
       const cats = getCategories();
       const allDone = state.players.every(p => countFilled(p) === cats.length);
       if (triggeredServidaWin) {
-        showToast(`🎉 ¡${player.name} hizo Generala Servida!`);
+        showToast(`🎉 ¡${player.name} hizo Generala Servida!`, { allowUndo: true });
         openRankingModal(true, `¡${player.name} ganó por Generala Servida!`);
       } else if (allDone) {
         const winner = getRankings()[0];
-        showToast(`🏆 ¡Ganó ${winner.name} (${winner.total} pts)!`);
+        showToast(`🏆 ¡Ganó ${winner.name} (${winner.total} pts)!`, { allowUndo: true });
         openRankingModal(true, `¡Partida finalizada! Ganó ${winner.name}`);
+      } else {
+        const cat = ALL_CATEGORIES.find(c => c.id === catId);
+        const catName = cat ? (cat.type === 'number' ? `Al ${cat.label}` : cat.label) : catId;
+        const valText = value === 'X' ? 'Tachado' : value === null ? 'Borrado' : `${value} pts`;
+        showToast(`${player.name} · ${catName}: ${valText}`, { allowUndo: true });
       }
     }
 
@@ -913,7 +928,15 @@
       saveState();
       render();
       scrollToCurrentTurn();
-      showToast('Última jugada deshecha');
+      showToast('Último puntaje deshecho');
+    }
+
+    function prevTurn() {
+      if (!state.players.length) return;
+      state.currentTurnIndex = (state.currentTurnIndex - 1 + state.players.length) % state.players.length;
+      saveState();
+      render();
+      scrollToCurrentTurn();
     }
 
     function nextTurn() {
@@ -1159,12 +1182,23 @@
     }
 
     let toastTimer = null;
-    function showToast(msg) {
+    function showToast(msg, options = {}) {
       const el = document.getElementById('toast');
-      el.textContent = msg;
+      const msgEl = document.getElementById('toast-msg');
+      const undoBtn = document.getElementById('toast-undo-btn');
+      msgEl.textContent = msg;
+      if (options.allowUndo && state.history.length > 0) {
+        undoBtn.classList.remove('hidden');
+      } else {
+        undoBtn.classList.add('hidden');
+      }
       el.classList.remove('hidden');
+      el.classList.add('flex');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }, options.allowUndo ? 4200 : 2400);
     }
 
     function escapeHtml(str) {
