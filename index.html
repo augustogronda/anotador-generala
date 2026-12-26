@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#f8fafc" id="meta-theme-color" />
+  <title>Anotador de Generala · Hasta 9 Jugadores</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%232563eb'/><text x='50%25' y='54%25' dominant-baseline='central' text-anchor='middle' font-size='64' fill='white'>⚄</text></svg>" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f1f5f9;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --content: #f8fafc;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-soft: rgba(37, 99, 235, 0.12);
+      --primary-faint: rgba(37, 99, 235, 0.05);
+      --primary-foreground: #ffffff;
+      --muted-foreground: #64748b;
+      --placeholder: #cbd5e1;
+      --error: #dc2626;
+      --success: #16a34a;
+      --success-soft: rgba(22, 163, 74, 0.14);
+      --warning: #d97706;
+      --link: #2563eb;
+      --chart-1: #2563eb;
+      --chart-2: #e11d48;
+      --chart-3: #059669;
+      --chart-4: #d97706;
+      --chart-5: #7c3aed;
+      --chart-6: #0891b2;
+      --sticky-shadow: 4px 0 10px -4px rgba(15, 23, 42, 0.12);
+    }
+
+    html.dark {
+      --background: #0b1120;
+      --foreground: #f1f5f9;
+      --card: #111827;
+      --content: #1e293b;
+      --border: #273449;
+      --primary: #3b82f6;
+      --primary-soft: rgba(59, 130, 246, 0.22);
+      --primary-faint: rgba(59, 130, 246, 0.09);
+      --primary-foreground: #ffffff;
+      --muted-foreground: #94a3b8;
+      --placeholder: #475569;
+      --error: #f87171;
+      --success: #4ade80;
+      --success-soft: rgba(74, 222, 128, 0.16);
+      --warning: #fbbf24;
+      --link: #60a5fa;
+      --chart-1: #3b82f6;
+      --chart-2: #fb7185;
+      --chart-3: #34d399;
+      --chart-4: #fbbf24;
+      --chart-5: #a78bfa;
+      --chart-6: #22d3ee;
+      --sticky-shadow: 4px 0 12px -4px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Prevent double-tap zoom and text selection artifacts on mobile */
+    html, body {
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+      overscroll-behavior-y: none;
+      background-color: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    button, a, input, label, select, td, th {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Prevent iOS Safari auto-zoom on input focus (must be >= 16px) */
+    input[type="text"], input[type="search"], input[type="number"] {
+      font-size: 16px !important;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Smooth scrolling for scoreboard */
+    .board-scroll {
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+      overscroll-behavior: contain;
+    }
+    .board-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .board-scroll::-webkit-scrollbar-track { background: transparent; }
+    .board-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+
+    /* Sticky table positioning: left column, top header, bottom totals */
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 15;
+      box-shadow: var(--sticky-shadow);
+    }
+    .sticky-head {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .sticky-corner {
+      position: sticky;
+      left: 0;
+      top: 0;
+      z-index: 30;
+      box-shadow: var(--sticky-shadow);
+    }
+    .sticky-foot {
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+    }
+    .sticky-foot-corner {
+      position: sticky;
+      left: 0;
+      bottom: 0;
+      z-index: 30;
+      box-shadow: var(--sticky-shadow);
+    }
+
+    .safe-top {
+      padding-top: max(0.5rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    .modal-safe-bottom {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+
+    @keyframes sheetUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-sheet {
+      animation: sheetUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @media (min-width: 640px) {
+      .animate-sheet {
+        animation: popIn 0.15s ease-out forwards;
+      }
+    }
+  </style>
+  <script>
+    // Apply saved or system theme before first paint to avoid flash
+    (function () {
+      try {
+        const saved = localStorage.getItem('generala_theme_v1');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = saved ? saved === 'dark' : prefersDark;
+        if (isDark) {
+          document.documentElement.classList.add('dark');
+          const meta = document.getElementById('meta-theme-color');
+          if (meta) meta.setAttribute('content', '#0b1120');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="antialiased m-0 p-0 h-[100dvh] overflow-hidden flex flex-col select-none">
+
+  <!-- App Shell -->
+  <div id="app" class="w-full max-w-7xl mx-auto px-2 sm:px-5 safe-top safe-bottom flex-1 flex flex-col gap-2 sm:gap-3 min-h-0">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-base sm:text-lg shrink-0">
+          ⚄
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-lg font-bold leading-tight truncate">Generala</h1>
+          <p id="header-subtitle" class="text-[11px] sm:text-xs text-[var(--muted-foreground)] truncate">
+            9 jugadores · 11 categorías
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-undo" onclick="undoLast()" disabled
+          class="h-9 min-w-[36px] px-2 sm:px-3 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5"
+          title="Deshacer último puntaje" aria-label="Deshacer">
+          <span class="text-sm">↶</span><span class="hidden md:inline">Deshacer</span>
+        </button>
+        <button onclick="openRankingModal()"
+          class="h-9 min-w-[36px] px-2 sm:px-3 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95 transition flex items-center justify-center gap-1.5"
+          title="Ver tabla de posiciones" aria-label="Posiciones">
+          <span class="text-sm">🏆</span><span class="hidden sm:inline">Posiciones</span>
+        </button>
+        <button onclick="shareOrCopySummary()"
+          class="h-9 min-w-[36px] px-2 sm:px-3 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95 transition flex items-center justify-center gap-1.5"
+          title="Compartir o copiar resultados" aria-label="Compartir">
+          <span class="text-sm">📋</span><span class="hidden md:inline">Copiar</span>
+        </button>
+        <button id="btn-theme" onclick="toggleTheme()"
+          class="h-9 w-9 rounded-lg text-sm border border-[var(--border)] bg-[var(--content)] active:scale-95 transition flex items-center justify-center"
+          title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+          🌙
+        </button>
+        <button onclick="openSetupModal()"
+          class="h-9 px-2.5 sm:px-3.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95 transition flex items-center justify-center gap-1">
+          <span>＋</span><span>Nuevo</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Status Strip: Mobile-first 2-zone toolbar -->
+    <section id="status-bar" class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-2.5 sm:px-4 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs shrink-0">
+      <!-- Row 1 on mobile: Turn + Progress -->
+      <div class="flex items-center justify-between sm:justify-start gap-2">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-[var(--muted-foreground)] shrink-0">Turno:</span>
+          <button type="button" onclick="scrollToCurrentTurn()"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] max-w-[140px] sm:max-w-[180px] active:scale-95 transition"
+            title="Ir a la columna del jugador actual">
+            <span id="current-turn-badge" class="truncate">—</span>
+          </button>
+          <button type="button" onclick="nextTurn()"
+            class="h-7 w-8 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] active:scale-95 transition flex items-center justify-center font-bold"
+            title="Pasar al siguiente jugador" aria-label="Siguiente turno">
+            →
+          </button>
+        </div>
+
+        <span id="progress-label" class="font-mono tabular-nums text-[11px] sm:text-xs text-[var(--muted-foreground)] shrink-0 sm:hidden">
+          0/99
+        </span>
+      </div>
+
+      <!-- Row 2 on mobile: Player Count + Edit + Auto-turn + Progress(desktop) -->
+      <div class="flex items-center justify-between sm:justify-end gap-2 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-[var(--border)]">
+        <div class="flex items-center gap-1.5">
+          <div class="inline-flex items-center gap-1 bg-[var(--content)] border border-[var(--border)] rounded-lg px-1.5 py-0.5">
+            <span class="text-[var(--muted-foreground)] text-[11px] hidden xs:inline">Jug.</span>
+            <button type="button" onclick="changePlayerCount(-1)" id="btn-dec-players"
+              class="w-7 h-7 rounded-md border border-[var(--border)] bg-[var(--card)] font-bold text-sm active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed transition flex items-center justify-center"
+              title="Quitar último jugador" aria-label="Quitar jugador">−</button>
+            <span id="player-count-display" class="w-5 text-center font-bold tabular-nums text-xs">9</span>
+            <button type="button" onclick="changePlayerCount(1)" id="btn-inc-players"
+              class="w-7 h-7 rounded-md border border-[var(--border)] bg-[var(--card)] font-bold text-sm active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed transition flex items-center justify-center"
+              title="Agregar jugador (máx. 9)" aria-label="Agregar jugador">+</button>
+          </div>
+
+          <button type="button" onclick="openEditPlayersModal()"
+            class="h-8 px-2.5 rounded-lg font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95 transition flex items-center gap-1">
+            <span>✏️</span><span>Nombres</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <label class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)] cursor-pointer py-1">
+            <input id="auto-turn-toggle" type="checkbox" class="accent-[var(--primary)] w-4 h-4 rounded" onchange="toggleAutoTurn(this.checked)" />
+            <span class="whitespace-nowrap">Auto-turno</span>
+          </label>
+          <span id="progress-label-desktop" class="hidden sm:inline font-mono tabular-nums text-[var(--muted-foreground)]">
+            0 / 99
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Scoreboard Table (fills remaining viewport height) -->
+    <main class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden flex-1 flex flex-col min-h-0">
+      <div id="board-scroll" class="board-scroll overflow-auto flex-1">
+        <table class="w-full border-collapse text-sm">
+          <thead>
+            <tr id="table-head-row" class="border-b border-[var(--border)] bg-[var(--content)]">
+              <!-- Populated by JS -->
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <!-- Populated by JS -->
+          </tbody>
+          <tfoot>
+            <tr id="table-foot-row" class="border-t-2 border-[var(--border)] bg-[var(--content)] font-bold">
+              <!-- Populated by JS -->
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </main>
+
+    <!-- Compact Footer -->
+    <footer class="flex items-center justify-between gap-2 text-[11px] sm:text-xs text-[var(--muted-foreground)] px-1 shrink-0">
+      <span id="rules-badge" class="truncate"></span>
+      <button type="button" onclick="openRematchModal()" class="text-[var(--foreground)] font-medium underline underline-offset-2 shrink-0 py-0.5 active:opacity-70">
+        Revancha
+      </button>
+    </footer>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-12 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl text-xs font-semibold bg-[var(--foreground)] text-[var(--background)] shadow-lg whitespace-nowrap max-w-[90vw] truncate">
+  </div>
+
+  <!-- Score Picker Modal (Bottom sheet on mobile) -->
+  <div id="score-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/55 sm:p-4" onclick="if(event.target===this) closeScoreModal()">
+    <div class="animate-sheet w-full max-w-sm bg-[var(--card)] border-t sm:border border-[var(--border)] rounded-t-2xl sm:rounded-2xl p-4 modal-safe-bottom sm:pb-4 space-y-4 shadow-2xl">
+      <div class="w-10 h-1 rounded-full bg-[var(--border)] mx-auto sm:hidden"></div>
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p id="score-modal-player" class="text-xs font-medium text-[var(--muted-foreground)]"></p>
+          <h2 id="score-modal-category" class="text-lg font-bold"></h2>
+        </div>
+        <button type="button" onclick="closeScoreModal()" class="w-9 h-9 rounded-xl border border-[var(--border)] flex items-center justify-center text-sm bg-[var(--content)] active:scale-95">✕</button>
+      </div>
+
+      <div id="score-modal-options" class="grid grid-cols-3 gap-2">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border)]">
+        <button type="button" onclick="applyScore('X')" class="py-3 px-3 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--error)] active:scale-95 transition">
+          ✕ Tachar (0)
+        </button>
+        <button type="button" onclick="applyScore(null)" class="py-3 px-3 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)] active:scale-95 transition">
+          Borrar celda
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Setup / New Game Modal -->
+  <div id="setup-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/55 sm:p-4" onclick="if(event.target===this && state.players.length) closeSetupModal()">
+    <div class="animate-sheet w-full max-w-lg max-h-[88dvh] flex flex-col bg-[var(--card)] border-t sm:border border-[var(--border)] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-4 pt-3 pb-2 border-b border-[var(--border)] shrink-0">
+        <div class="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-2 sm:hidden"></div>
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold">Nuevo Juego</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Configurá entre 2 y 9 jugadores</p>
+          </div>
+          <button type="button" id="setup-close-btn" onclick="closeSetupModal()" class="w-9 h-9 rounded-xl border border-[var(--border)] flex items-center justify-center text-sm bg-[var(--content)] active:scale-95">✕</button>
+        </div>
+      </div>
+
+      <div class="p-4 space-y-4 overflow-y-auto flex-1">
+        <!-- Player count selector -->
+        <div class="space-y-2">
+          <label class="text-xs font-semibold text-[var(--muted-foreground)]">Cantidad de jugadores</label>
+          <div id="count-buttons" class="grid grid-cols-4 sm:grid-cols-8 gap-2">
+            <!-- 2..9 buttons -->
+          </div>
+        </div>
+
+        <!-- Player name inputs -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-[var(--muted-foreground)]">Nombres de los jugadores</label>
+            <button type="button" onclick="shuffleSetupNames()" class="text-xs font-medium text-[var(--link)] active:opacity-70 py-1 px-2">
+              🔀 Mezclar orden
+            </button>
+          </div>
+          <div id="setup-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <!-- Inputs -->
+          </div>
+        </div>
+
+        <!-- Rules toggles -->
+        <div class="space-y-2 pt-2 border-t border-[var(--border)]">
+          <label class="text-xs font-semibold text-[var(--muted-foreground)]">Reglas de la partida</label>
+          <div class="space-y-2 text-xs">
+            <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+              <div>
+                <div class="font-medium">Incluir Doble Generala (100 / 105 pts)</div>
+                <div class="text-[var(--muted-foreground)]">11 categorías en total</div>
+              </div>
+              <input id="opt-double" type="checkbox" class="accent-[var(--primary)] w-5 h-5 shrink-0" />
+            </label>
+            <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+              <div>
+                <div class="font-medium">Generala Servida gana automáticamente</div>
+                <div class="text-[var(--muted-foreground)]">Regla clásica argentina</div>
+              </div>
+              <input id="opt-servida-win" type="checkbox" class="accent-[var(--primary)] w-5 h-5 shrink-0" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 pt-3 modal-safe-bottom sm:pb-4 border-t border-[var(--border)] flex items-center justify-end gap-2 shrink-0 bg-[var(--card)]">
+        <button type="button" onclick="closeSetupModal()" class="px-4 py-2.5 rounded-xl text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95">
+          Cancelar
+        </button>
+        <button type="button" onclick="startNewGameFromSetup()" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95 transition">
+          🎲 Jugar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ranking / Winner Modal -->
+  <div id="ranking-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/55 sm:p-4" onclick="if(event.target===this) closeRankingModal()">
+    <div class="animate-sheet w-full max-w-md max-h-[88dvh] flex flex-col bg-[var(--card)] border-t sm:border border-[var(--border)] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-4 pt-3 pb-2 border-b border-[var(--border)] shrink-0">
+        <div class="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-2 sm:hidden"></div>
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 id="ranking-title" class="text-base sm:text-lg font-bold">Tabla de Posiciones</h2>
+            <p id="ranking-subtitle" class="text-xs text-[var(--muted-foreground)]"></p>
+          </div>
+          <button type="button" onclick="closeRankingModal()" class="w-9 h-9 rounded-xl border border-[var(--border)] flex items-center justify-center text-sm bg-[var(--content)] active:scale-95">✕</button>
+        </div>
+      </div>
+
+      <div id="ranking-list" class="p-4 space-y-2 overflow-y-auto flex-1">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="px-4 pt-3 modal-safe-bottom sm:pb-4 border-t border-[var(--border)] flex items-center justify-end gap-2 shrink-0 bg-[var(--card)]">
+        <button type="button" onclick="shareOrCopySummary()" class="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95">
+          📋 Compartir
+        </button>
+        <button type="button" onclick="closeRankingModal(); openRematchModal();" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95">
+          🔄 Revancha
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Players (Live, preserves scores) Modal -->
+  <div id="edit-players-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/55 sm:p-4" onclick="if(event.target===this) closeEditPlayersModal()">
+    <div class="animate-sheet w-full max-w-lg max-h-[88dvh] flex flex-col bg-[var(--card)] border-t sm:border border-[var(--border)] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-4 pt-3 pb-2 border-b border-[var(--border)] shrink-0">
+        <div class="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-2 sm:hidden"></div>
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold">Jugadores y Nombres</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Editá sin perder los puntajes actuales</p>
+          </div>
+          <button type="button" onclick="closeEditPlayersModal()" class="w-9 h-9 rounded-xl border border-[var(--border)] flex items-center justify-center text-sm bg-[var(--content)] active:scale-95">✕</button>
+        </div>
+      </div>
+
+      <div class="p-4 space-y-4 overflow-y-auto flex-1">
+        <div class="space-y-2">
+          <label class="text-xs font-semibold text-[var(--muted-foreground)]">Cantidad de jugadores</label>
+          <div id="edit-count-buttons" class="grid grid-cols-4 sm:grid-cols-8 gap-2"></div>
+        </div>
+
+        <div class="space-y-2">
+          <label class="text-xs font-semibold text-[var(--muted-foreground)]">Nombres</label>
+          <div id="edit-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+      </div>
+
+      <div class="px-4 pt-3 modal-safe-bottom sm:pb-4 border-t border-[var(--border)] flex items-center justify-end gap-2 shrink-0 bg-[var(--card)]">
+        <button type="button" onclick="closeEditPlayersModal()" class="px-4 py-2.5 rounded-xl text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95">
+          Cancelar
+        </button>
+        <button type="button" onclick="saveEditedPlayers()" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95 transition">
+          Guardar cambios
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rematch Confirmation Modal -->
+  <div id="rematch-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/55 sm:p-4" onclick="if(event.target===this) closeRematchModal()">
+    <div class="animate-sheet w-full max-w-sm bg-[var(--card)] border-t sm:border border-[var(--border)] rounded-t-2xl sm:rounded-2xl p-4 modal-safe-bottom sm:pb-4 space-y-4 shadow-2xl">
+      <div class="w-10 h-1 rounded-full bg-[var(--border)] mx-auto sm:hidden"></div>
+      <div class="space-y-1">
+        <h2 class="text-base font-bold">¿Reiniciar puntajes?</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          Se borrarán todas las jugadas de la partida actual y se mantendrán los mismos jugadores.
+        </p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="closeRematchModal()" class="py-2.5 px-3 rounded-xl text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95">
+          Cancelar
+        </button>
+        <button type="button" onclick="confirmRematch(); closeRematchModal();" class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95">
+          🔄 Sí, revancha
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'generala_board_9p_v1';
+    const THEME_KEY = 'generala_theme_v1';
+
+    const ALL_CATEGORIES = [
+      { id: '1', label: '1', short: '1', type: 'number', value: 1 },
+      { id: '2', label: '2', short: '2', type: 'number', value: 2 },
+      { id: '3', label: '3', short: '3', type: 'number', value: 3 },
+      { id: '4', label: '4', short: '4', type: 'number', value: 4 },
+      { id: '5', label: '5', short: '5', type: 'number', value: 5 },
+      { id: '6', label: '6', short: '6', type: 'number', value: 6 },
+      { id: 'escalera', label: 'Escalera', short: 'Esc.', type: 'combo', armada: 20, servida: 25 },
+      { id: 'full', label: 'Full', short: 'Full', type: 'combo', armada: 30, servida: 35 },
+      { id: 'poker', label: 'Poker', short: 'Poker', type: 'combo', armada: 40, servida: 45 },
+      { id: 'generala', label: 'Generala', short: 'Gen.', type: 'combo', armada: 50, servida: 55 },
+      { id: 'doble', label: 'Doble Gen.', short: 'Doble', type: 'combo', armada: 100, servida: 105 },
+    ];
+
+    const PLAYER_COLORS = [
+      'var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)',
+      'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)',
+      'var(--primary)', 'var(--success)', 'var(--warning)'
+    ];
+
+    let state = {
+      players: [],
+      includeDouble: true,
+      servidaWins: true,
+      autoAdvanceTurn: true,
+      currentTurnIndex: 0,
+      history: []
+    };
+
+    let activeCell = null;
+    let setupCount = 4;
+    let setupNames = Array.from({ length: 9 }, (_, i) => `Jugador ${i + 1}`);
+
+    // Prevent pinch-zoom / double-tap zoom gestures on iOS Safari
+    document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+
+    function updateThemeButton() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const btn = document.getElementById('btn-theme');
+      if (btn) btn.textContent = isDark ? '☀️' : '🌙';
+      const meta = document.getElementById('meta-theme-color');
+      if (meta) meta.setAttribute('content', isDark ? '#0b1120' : '#f1f5f9');
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch (e) {}
+      updateThemeButton();
+    }
+
+    function getCategories() {
+      return state.includeDouble ? ALL_CATEGORIES : ALL_CATEGORIES.filter(c => c.id !== 'doble');
+    }
+
+    function createEmptyScores() {
+      const s = {};
+      ALL_CATEGORIES.forEach(c => s[c.id] = null);
+      return s;
+    }
+
+    function initDefaultState() {
+      state = {
+        players: Array.from({ length: 4 }, (_, i) => ({
+          id: `p${i + 1}`,
+          name: `Jugador ${i + 1}`,
+          scores: createEmptyScores(),
+          servidaWin: false
+        })),
+        includeDouble: true,
+        servidaWins: true,
+        autoAdvanceTurn: true,
+        currentTurnIndex: 0,
+        history: []
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.players) && parsed.players.length >= 2) {
+            state = parsed;
+            if (!Array.isArray(state.history)) state.history = [];
+            return;
+          }
+        }
+      } catch (e) {}
+      initDefaultState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function calcPlayerTotal(player) {
+      const cats = getCategories();
+      return cats.reduce((sum, cat) => {
+        const v = player.scores[cat.id];
+        return sum + (typeof v === 'number' ? v : 0);
+      }, 0);
+    }
+
+    function countFilled(player) {
+      const cats = getCategories();
+      return cats.reduce((acc, cat) => acc + (player.scores[cat.id] !== null && player.scores[cat.id] !== undefined ? 1 : 0), 0);
+    }
+
+    function getRankings() {
+      return state.players
+        .map((p, idx) => ({
+          index: idx,
+          name: p.name,
+          total: calcPlayerTotal(p),
+          filled: countFilled(p),
+          servidaWin: !!p.servidaWin
+        }))
+        .sort((a, b) => {
+          if (a.servidaWin !== b.servidaWin) return a.servidaWin ? -1 : 1;
+          if (b.total !== a.total) return b.total - a.total;
+          return a.index - b.index;
+        });
+    }
+
+    function scrollToCurrentTurn() {
+      const col = document.querySelector(`th[data-player-col="${state.currentTurnIndex}"]`);
+      if (col) {
+        col.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    }
+
+    function render() {
+      const cats = getCategories();
+      const totalCells = state.players.length * cats.length;
+      const filledCells = state.players.reduce((s, p) => s + countFilled(p), 0);
+
+      document.getElementById('header-subtitle').textContent =
+        `${state.players.length} jugadores · ${cats.length} categorías`;
+      document.getElementById('rules-badge').textContent =
+        state.servidaWins ? 'Generala Servida gana directo' : 'Generala Servida = 55 pts';
+
+      const curPlayer = state.players[state.currentTurnIndex] || state.players[0];
+      document.getElementById('current-turn-badge').textContent = curPlayer ? curPlayer.name : '—';
+      document.getElementById('auto-turn-toggle').checked = !!state.autoAdvanceTurn;
+      document.getElementById('progress-label').textContent = `${filledCells}/${totalCells}`;
+      document.getElementById('progress-label-desktop').textContent = `${filledCells} / ${totalCells} jugadas`;
+      document.getElementById('btn-undo').disabled = state.history.length === 0;
+      document.getElementById('player-count-display').textContent = state.players.length;
+      document.getElementById('btn-dec-players').disabled = state.players.length <= 2;
+      document.getElementById('btn-inc-players').disabled = state.players.length >= 9;
+
+      const totals = state.players.map(calcPlayerTotal);
+      const maxTotal = Math.max(...totals, 0);
+      const servidaWinnerIdx = state.players.findIndex(p => p.servidaWin);
+
+      // Table Head
+      const headRow = document.getElementById('table-head-row');
+      headRow.innerHTML = '';
+
+      const cornerTh = document.createElement('th');
+      cornerTh.className = 'sticky-corner bg-[var(--content)] text-left px-2.5 sm:px-3 py-2.5 text-[11px] sm:text-xs font-semibold text-[var(--muted-foreground)] border-r border-b border-[var(--border)] w-[82px] min-w-[82px] sm:min-w-[130px]';
+      cornerTh.textContent = 'Categoría';
+      headRow.appendChild(cornerTh);
+
+      state.players.forEach((p, idx) => {
+        const isTurn = idx === state.currentTurnIndex;
+        const isLeader = servidaWinnerIdx >= 0
+          ? idx === servidaWinnerIdx
+          : (maxTotal > 0 && totals[idx] === maxTotal);
+
+        const th = document.createElement('th');
+        th.dataset.playerCol = idx;
+        th.className = `sticky-head px-1 sm:px-2 py-2 text-center border-r border-b border-[var(--border)] last:border-r-0 min-w-[70px] sm:min-w-[92px] transition`;
+        th.style.backgroundColor = isTurn ? 'var(--content)' : 'var(--content)';
+        if (isTurn) {
+          th.style.boxShadow = 'inset 0 -3px 0 0 var(--primary)';
+        }
+
+        const initial = (p.name.trim()[0] || '?').toUpperCase();
+        const color = PLAYER_COLORS[idx % PLAYER_COLORS.length];
+
+        th.innerHTML = `
+          <div class="flex flex-col items-center gap-1">
+            <button type="button" onclick="setTurn(${idx})" title="Pasar turno a ${escapeAttr(p.name)}"
+              class="relative flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold text-white shadow-sm active:scale-95 transition">
+              <span class="w-full h-full rounded-full flex items-center justify-center" style="background:${color}">${escapeHtml(initial)}</span>
+              ${isLeader ? '<span class="absolute -top-2 -right-2 text-xs leading-none" title="Líder">👑</span>' : ''}
+            </button>
+            <button type="button" onclick="openEditPlayersModal(${idx})" title="Editar nombre"
+              class="inline-flex items-center justify-center gap-0.5 text-[11px] sm:text-xs font-semibold max-w-[66px] sm:max-w-[88px] px-1 py-0.5 rounded active:bg-[var(--card)] transition ${isTurn ? 'text-[var(--primary)]' : 'text-[var(--foreground)]'}">
+              <span class="truncate">${escapeHtml(p.name)}</span>
+            </button>
+          </div>
+        `;
+        headRow.appendChild(th);
+      });
+
+      // Table Body
+      const tbody = document.getElementById('table-body');
+      tbody.innerHTML = '';
+
+      cats.forEach((cat) => {
+        const tr = document.createElement('tr');
+        const isDivider = cat.id === 'escalera';
+        tr.className = `border-b border-[var(--border)] last:border-b-0 ${isDivider ? 'border-t-2 border-t-[var(--border)]' : ''}`;
+
+        const labelTd = document.createElement('td');
+        labelTd.className = 'sticky-col bg-[var(--card)] px-2.5 sm:px-3 py-1.5 text-xs font-semibold border-r border-[var(--border)] whitespace-nowrap';
+        labelTd.innerHTML = `
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="sm:hidden">${escapeHtml(cat.short)}</span>
+            <span class="hidden sm:inline">${escapeHtml(cat.label)}</span>
+            <span class="text-[11px] text-[var(--muted-foreground)] font-normal hidden sm:inline">
+              ${cat.type === 'number' ? `×${cat.value}` : `${cat.armada}/${cat.servida}`}
+            </span>
+          </div>
+        `;
+        tr.appendChild(labelTd);
+
+        state.players.forEach((p, pIdx) => {
+          const val = p.scores[cat.id];
+          const isTurn = pIdx === state.currentTurnIndex;
+          const isServida = cat.type === 'combo' && val === cat.servida;
+
+          const td = document.createElement('td');
+          td.className = 'px-1 py-1 text-center border-r border-[var(--border)] last:border-r-0 tabular-nums';
+          if (isTurn) {
+            td.style.backgroundColor = 'var(--primary-faint)';
+          }
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.onclick = () => openScoreModal(pIdx, cat.id);
+
+          let content = '<span class="text-[var(--placeholder)] text-base">·</span>';
+          let btnClass = 'w-full min-h-[42px] px-1 rounded-lg text-sm font-medium transition active:scale-95 flex items-center justify-center focus:outline-none';
+          let btnBg = '';
+
+          if (val === 'X') {
+            content = '<span class="text-[var(--error)] font-bold">✕</span>';
+            btnBg = 'var(--content)';
+          } else if (typeof val === 'number') {
+            if (p.servidaWin && cat.id === 'generala') {
+              content = `<span class="font-bold text-[var(--success)]">★${val}</span>`;
+              btnBg = 'var(--success-soft)';
+            } else if (isServida) {
+              content = `<span class="font-bold text-[var(--primary)]">${val}<span class="text-[10px] ml-0.5">★</span></span>`;
+              btnBg = 'var(--primary-soft)';
+            } else {
+              content = `<span class="font-semibold text-[var(--foreground)]">${val}</span>`;
+            }
+          }
+
+          btn.className = btnClass;
+          if (btnBg) btn.style.backgroundColor = btnBg;
+          btn.innerHTML = content;
+          td.appendChild(btn);
+          tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+      });
+
+      // Table Footer (Sticky Totals)
+      const footRow = document.getElementById('table-foot-row');
+      footRow.innerHTML = '';
+
+      const totalLabelTd = document.createElement('td');
+      totalLabelTd.className = 'sticky-foot-corner bg-[var(--content)] px-2.5 sm:px-3 py-2.5 text-[11px] sm:text-xs uppercase tracking-wider text-[var(--muted-foreground)] border-r border-t-2 border-[var(--border)]';
+      totalLabelTd.textContent = 'Total';
+      footRow.appendChild(totalLabelTd);
+
+      state.players.forEach((p, idx) => {
+        const tot = totals[idx];
+        const isLeader = servidaWinnerIdx >= 0
+          ? idx === servidaWinnerIdx
+          : (maxTotal > 0 && tot === maxTotal);
+
+        const td = document.createElement('td');
+        td.className = `sticky-foot bg-[var(--content)] px-1.5 py-2.5 text-center border-r border-t-2 border-[var(--border)] last:border-r-0 tabular-nums text-sm sm:text-base ${
+          isLeader ? 'text-[var(--primary)]' : 'text-[var(--foreground)]'
+        }`;
+        td.innerHTML = p.servidaWin
+          ? `<div class="leading-tight">${tot}<div class="text-[10px] text-[var(--success)] font-bold">SERVIDA</div></div>`
+          : `${tot}`;
+        footRow.appendChild(td);
+      });
+    }
+
+    function openScoreModal(playerIndex, catId) {
+      activeCell = { playerIndex, catId };
+      const player = state.players[playerIndex];
+      const cat = ALL_CATEGORIES.find(c => c.id === catId);
+
+      document.getElementById('score-modal-player').textContent = player.name;
+      document.getElementById('score-modal-category').textContent =
+        cat.type === 'number' ? `Al ${cat.label}` : cat.label;
+
+      const optionsEl = document.getElementById('score-modal-options');
+      optionsEl.innerHTML = '';
+      const currentVal = player.scores[catId];
+
+      if (cat.type === 'number') {
+        optionsEl.className = 'grid grid-cols-5 gap-2';
+        for (let count = 1; count <= 5; count++) {
+          const pts = count * cat.value;
+          const isSelected = currentVal === pts;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.onclick = () => applyScore(pts);
+          btn.className = `py-3.5 px-1 rounded-xl border text-center transition active:scale-95 flex flex-col items-center justify-center ${
+            isSelected
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-bold'
+              : 'bg-[var(--content)] border-[var(--border)]'
+          }`;
+          btn.innerHTML = `
+            <span class="text-base font-bold tabular-nums">${pts}</span>
+            <span class="text-[11px] opacity-75">${count}×${cat.value}</span>
+          `;
+          optionsEl.appendChild(btn);
+        }
+      } else {
+        optionsEl.className = 'grid grid-cols-2 gap-2';
+        const choices = [
+          { label: 'Armada', pts: cat.armada, sub: `${cat.armada} pts` },
+          { label: 'Servida ★', pts: cat.servida, sub: cat.id === 'generala' && state.servidaWins ? 'Gana directo' : `${cat.servida} pts` }
+        ];
+        choices.forEach(ch => {
+          const isSelected = currentVal === ch.pts;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.onclick = () => applyScore(ch.pts);
+          btn.className = `py-4 px-3 rounded-xl border text-center transition active:scale-95 flex flex-col items-center justify-center ${
+            isSelected
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-bold'
+              : 'bg-[var(--content)] border-[var(--border)]'
+          }`;
+          btn.innerHTML = `
+            <span class="text-sm font-bold">${ch.label}</span>
+            <span class="text-xs opacity-80 tabular-nums mt-0.5">${ch.sub}</span>
+          `;
+          optionsEl.appendChild(btn);
+        });
+      }
+
+      const modal = document.getElementById('score-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeScoreModal() {
+      const modal = document.getElementById('score-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      activeCell = null;
+    }
+
+    function applyScore(value) {
+      if (!activeCell) return;
+      const { playerIndex, catId } = activeCell;
+      const player = state.players[playerIndex];
+      const prevValue = player.scores[catId];
+      const prevTurn = state.currentTurnIndex;
+      const prevServidaWin = !!player.servidaWin;
+
+      state.history.push({ playerIndex, catId, prevValue, prevTurn, prevServidaWin });
+      if (state.history.length > 100) state.history.shift();
+
+      player.scores[catId] = value;
+
+      let triggeredServidaWin = false;
+      if (catId === 'generala') {
+        if (state.servidaWins && value === 55) {
+          player.servidaWin = true;
+          triggeredServidaWin = true;
+        } else {
+          player.servidaWin = false;
+        }
+      }
+
+      let advancedTurn = false;
+      if (state.autoAdvanceTurn && value !== null && playerIndex === state.currentTurnIndex) {
+        state.currentTurnIndex = (state.currentTurnIndex + 1) % state.players.length;
+        advancedTurn = true;
+      }
+
+      saveState();
+      closeScoreModal();
+      render();
+      if (advancedTurn) scrollToCurrentTurn();
+
+      const cats = getCategories();
+      const allDone = state.players.every(p => countFilled(p) === cats.length);
+      if (triggeredServidaWin) {
+        showToast(`🎉 ¡${player.name} hizo Generala Servida!`);
+        openRankingModal(true, `¡${player.name} ganó por Generala Servida!`);
+      } else if (allDone) {
+        const winner = getRankings()[0];
+        showToast(`🏆 ¡Ganó ${winner.name} (${winner.total} pts)!`);
+        openRankingModal(true, `¡Partida finalizada! Ganó ${winner.name}`);
+      }
+    }
+
+    function undoLast() {
+      const last = state.history.pop();
+      if (!last) return;
+      const player = state.players[last.playerIndex];
+      if (player) {
+        player.scores[last.catId] = last.prevValue;
+        player.servidaWin = last.prevServidaWin;
+      }
+      state.currentTurnIndex = last.prevTurn;
+      saveState();
+      render();
+      scrollToCurrentTurn();
+      showToast('Última jugada deshecha');
+    }
+
+    function nextTurn() {
+      if (!state.players.length) return;
+      state.currentTurnIndex = (state.currentTurnIndex + 1) % state.players.length;
+      saveState();
+      render();
+      scrollToCurrentTurn();
+    }
+
+    function setTurn(idx) {
+      state.currentTurnIndex = idx;
+      saveState();
+      render();
+      scrollToCurrentTurn();
+    }
+
+    function toggleAutoTurn(checked) {
+      state.autoAdvanceTurn = checked;
+      saveState();
+    }
+
+    // Setup Modal
+    function openSetupModal() {
+      setupCount = Math.min(9, Math.max(2, state.players.length || 4));
+      for (let i = 0; i < 9; i++) {
+        setupNames[i] = state.players[i] ? state.players[i].name : `Jugador ${i + 1}`;
+      }
+      document.getElementById('opt-double').checked = state.includeDouble;
+      document.getElementById('opt-servida-win').checked = state.servidaWins;
+      renderSetupControls();
+
+      const modal = document.getElementById('setup-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSetupModal() {
+      const modal = document.getElementById('setup-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderSetupControls() {
+      const countContainer = document.getElementById('count-buttons');
+      countContainer.innerHTML = '';
+      for (let n = 2; n <= 9; n++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = n;
+        btn.onclick = () => {
+          syncSetupInputsToArray();
+          setupCount = n;
+          renderSetupControls();
+        };
+        btn.className = `py-2.5 rounded-xl text-sm font-bold border transition active:scale-95 ${
+          setupCount === n
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--content)] border-[var(--border)]'
+        }`;
+        countContainer.appendChild(btn);
+      }
+
+      const listEl = document.getElementById('setup-players-list');
+      listEl.innerHTML = '';
+      for (let i = 0; i < setupCount; i++) {
+        const color = PLAYER_COLORS[i % PLAYER_COLORS.length];
+        const wrap = document.createElement('div');
+        wrap.className = 'flex items-center gap-2 bg-[var(--content)] border border-[var(--border)] rounded-xl px-3 py-2';
+        wrap.innerHTML = `
+          <span class="w-6 h-6 rounded-full text-xs font-bold text-white flex items-center justify-center shrink-0" style="background:${color}">${i + 1}</span>
+          <input type="text" maxlength="16" data-idx="${i}" value="${escapeAttr(setupNames[i])}"
+            placeholder="Jugador ${i + 1}"
+            class="setup-name-input w-full bg-transparent font-medium focus:outline-none text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+        `;
+        listEl.appendChild(wrap);
+      }
+    }
+
+    function syncSetupInputsToArray() {
+      document.querySelectorAll('.setup-name-input').forEach(inp => {
+        const idx = Number(inp.dataset.idx);
+        setupNames[idx] = inp.value;
+      });
+    }
+
+    function shuffleSetupNames() {
+      syncSetupInputsToArray();
+      const active = setupNames.slice(0, setupCount);
+      for (let i = active.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [active[i], active[j]] = [active[j], active[i]];
+      }
+      for (let i = 0; i < setupCount; i++) setupNames[i] = active[i];
+      renderSetupControls();
+    }
+
+    function startNewGameFromSetup() {
+      syncSetupInputsToArray();
+      const players = [];
+      for (let i = 0; i < setupCount; i++) {
+        const clean = (setupNames[i] || '').trim() || `Jugador ${i + 1}`;
+        players.push({
+          id: `p${i + 1}`,
+          name: clean,
+          scores: createEmptyScores(),
+          servidaWin: false
+        });
+      }
+      state.players = players;
+      state.includeDouble = document.getElementById('opt-double').checked;
+      state.servidaWins = document.getElementById('opt-servida-win').checked;
+      state.currentTurnIndex = 0;
+      state.history = [];
+      saveState();
+      closeSetupModal();
+      render();
+      showToast(`Nueva partida para ${players.length} jugadores`);
+    }
+
+    // Rematch Confirmation
+    function openRematchModal() {
+      const hasAnyScore = state.players.some(p => countFilled(p) > 0);
+      if (!hasAnyScore) {
+        confirmRematch();
+        return;
+      }
+      const modal = document.getElementById('rematch-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRematchModal() {
+      const modal = document.getElementById('rematch-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmRematch() {
+      state.players.forEach(p => {
+        p.scores = createEmptyScores();
+        p.servidaWin = false;
+      });
+      state.currentTurnIndex = 0;
+      state.history = [];
+      saveState();
+      render();
+      scrollToCurrentTurn();
+      showToast('Puntajes reiniciados · ¡Buena partida!');
+    }
+
+    // Ranking Modal
+    function openRankingModal(isFinal = false, customSubtitle = '') {
+      const rankings = getRankings();
+      const cats = getCategories();
+
+      document.getElementById('ranking-title').textContent = isFinal ? '🏆 Fin de la Partida' : '🏆 Posiciones';
+      document.getElementById('ranking-subtitle').textContent = customSubtitle || `${state.players.length} jugadores en mesa`;
+
+      const list = document.getElementById('ranking-list');
+      list.innerHTML = '';
+
+      const medals = ['🥇', '🥈', '🥉'];
+      rankings.forEach((r, pos) => {
+        const color = PLAYER_COLORS[r.index % PLAYER_COLORS.length];
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border ${
+          pos === 0 ? 'border-[var(--primary)]' : 'bg-[var(--content)] border-[var(--border)]'
+        }`;
+        if (pos === 0) row.style.backgroundColor = 'var(--primary-soft)';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 text-center text-sm font-bold shrink-0">${medals[pos] || `${pos + 1}°`}</span>
+            <span class="w-6 h-6 rounded-full text-xs font-bold text-white flex items-center justify-center shrink-0" style="background:${color}">
+              ${escapeHtml((r.name[0] || '?').toUpperCase())}
+            </span>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold truncate">${escapeHtml(r.name)}</div>
+              <div class="text-xs text-[var(--muted-foreground)]">
+                ${r.servidaWin ? '★ Generala Servida' : `${r.filled}/${cats.length} jugadas`}
+              </div>
+            </div>
+          </div>
+          <div class="text-base font-bold tabular-nums shrink-0">${r.total} pts</div>
+        `;
+        list.appendChild(row);
+      });
+
+      const modal = document.getElementById('ranking-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRankingModal() {
+      const modal = document.getElementById('ranking-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function buildSummaryText() {
+      const rankings = getRankings();
+      const medals = ['🥇', '🥈', '🥉'];
+      const lines = ['🎲 *Resultados Generala*', ''];
+      rankings.forEach((r, idx) => {
+        const prefix = medals[idx] || `${idx + 1}.`;
+        const extra = r.servidaWin ? ' (Generala Servida ★)' : '';
+        lines.push(`${prefix} ${r.name}: *${r.total} pts*${extra}`);
+      });
+      return lines.join('\n');
+    }
+
+    async function shareOrCopySummary() {
+      const text = buildSummaryText();
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'Resultados Generala', text });
+          return;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('Resultados copiados al portapapeles');
+          return;
+        } catch (e) {}
+      }
+      // Fallback copy
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Resultados copiados al portapapeles');
+      } catch (e) {
+        showToast('No se pudo copiar');
+      }
+      document.body.removeChild(ta);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    function changePlayerCount(delta) {
+      const nextCount = state.players.length + delta;
+      if (nextCount < 2 || nextCount > 9) return;
+      if (delta > 0) {
+        state.players.push({
+          id: `p${nextCount}`,
+          name: `Jugador ${nextCount}`,
+          scores: createEmptyScores(),
+          servidaWin: false
+        });
+      } else {
+        state.players.pop();
+        if (state.currentTurnIndex >= state.players.length) {
+          state.currentTurnIndex = 0;
+        }
+      }
+      saveState();
+      render();
+      showToast(`${state.players.length} jugadores en mesa`);
+    }
+
+    let editCount = 4;
+    let editNames = Array.from({ length: 9 }, (_, i) => `Jugador ${i + 1}`);
+
+    function openEditPlayersModal(focusIdx = null) {
+      editCount = state.players.length;
+      for (let i = 0; i < 9; i++) {
+        editNames[i] = state.players[i] ? state.players[i].name : `Jugador ${i + 1}`;
+      }
+      renderEditPlayersControls();
+      const modal = document.getElementById('edit-players-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (focusIdx !== null) {
+        setTimeout(() => {
+          const inp = document.querySelector(`.edit-name-input[data-idx="${focusIdx}"]`);
+          if (inp) { inp.focus(); inp.select(); }
+        }, 60);
+      }
+    }
+
+    function closeEditPlayersModal() {
+      const modal = document.getElementById('edit-players-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function syncEditInputsToArray() {
+      document.querySelectorAll('.edit-name-input').forEach(inp => {
+        editNames[Number(inp.dataset.idx)] = inp.value;
+      });
+    }
+
+    function renderEditPlayersControls() {
+      const countContainer = document.getElementById('edit-count-buttons');
+      countContainer.innerHTML = '';
+      for (let n = 2; n <= 9; n++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = n;
+        btn.onclick = () => {
+          syncEditInputsToArray();
+          editCount = n;
+          renderEditPlayersControls();
+        };
+        btn.className = `py-2.5 rounded-xl text-sm font-bold border transition active:scale-95 ${
+          editCount === n
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--content)] border-[var(--border)]'
+        }`;
+        countContainer.appendChild(btn);
+      }
+
+      const listEl = document.getElementById('edit-players-list');
+      listEl.innerHTML = '';
+      for (let i = 0; i < editCount; i++) {
+        const color = PLAYER_COLORS[i % PLAYER_COLORS.length];
+        const wrap = document.createElement('div');
+        wrap.className = 'flex items-center gap-2 bg-[var(--content)] border border-[var(--border)] rounded-xl px-3 py-2';
+        wrap.innerHTML = `
+          <span class="w-6 h-6 rounded-full text-xs font-bold text-white flex items-center justify-center shrink-0" style="background:${color}">${i + 1}</span>
+          <input type="text" maxlength="16" data-idx="${i}" value="${escapeAttr(editNames[i])}"
+            placeholder="Jugador ${i + 1}"
+            onkeydown="if(event.key==='Enter') saveEditedPlayers()"
+            class="edit-name-input w-full bg-transparent font-medium focus:outline-none text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+        `;
+        listEl.appendChild(wrap);
+      }
+    }
+
+    function saveEditedPlayers() {
+      syncEditInputsToArray();
+      const updated = [];
+      for (let i = 0; i < editCount; i++) {
+        const clean = (editNames[i] || '').trim() || `Jugador ${i + 1}`;
+        if (state.players[i]) {
+          updated.push({ ...state.players[i], name: clean });
+        } else {
+          updated.push({ id: `p${i + 1}`, name: clean, scores: createEmptyScores(), servidaWin: false });
+        }
+      }
+      state.players = updated;
+      if (state.currentTurnIndex >= state.players.length) {
+        state.currentTurnIndex = 0;
+      }
+      saveState();
+      closeEditPlayersModal();
+      render();
+      showToast('Jugadores actualizados');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeScoreModal();
+        closeSetupModal();
+        closeRankingModal();
+        closeEditPlayersModal();
+        closeRematchModal();
+      }
+    });
+
+    updateThemeButton();
+    loadState();
+    render();
+  </script>
+</body>
+</html>
