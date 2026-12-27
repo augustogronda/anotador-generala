@@ -10,6 +10,8 @@
   <title>Anotador de Generala · Hasta 9 Jugadores</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%232563eb'/><text x='50%25' y='54%25' dominant-baseline='central' text-anchor='middle' font-size='64' fill='white'>⚄</text></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
     :root {
       --background: #f1f5f9;
@@ -94,6 +96,13 @@
     .board-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
     .board-scroll::-webkit-scrollbar-track { background: transparent; }
     .board-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .pulse-dot { animation: pulseDot 1.6s ease-in-out infinite; }
 
     /* Sticky table positioning: left column, top header, bottom totals */
     .sticky-col {
@@ -190,20 +199,26 @@
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-live" onclick="openLiveModal()"
+          class="h-9 min-w-[36px] px-2 sm:px-3 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95 transition flex items-center justify-center gap-1.5"
+          title="Compartir o ver partida en vivo (Wi-Fi / Internet)" aria-label="En vivo">
+          <span id="btn-live-icon" class="text-sm">📡</span>
+          <span id="btn-live-label" class="hidden sm:inline">En vivo</span>
+        </button>
         <button id="btn-undo" onclick="undoLast()" disabled
-          class="h-9 min-w-[36px] px-2 sm:px-3 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5"
+          class="host-only h-9 min-w-[36px] px-2 sm:px-3 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5"
           title="Deshacer último puntaje" aria-label="Deshacer">
           <span class="text-sm">↶</span><span class="hidden md:inline">Deshacer</span>
         </button>
         <button onclick="openRankingModal()"
           class="h-9 min-w-[36px] px-2 sm:px-3 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95 transition flex items-center justify-center gap-1.5"
           title="Ver tabla de posiciones" aria-label="Posiciones">
-          <span class="text-sm">🏆</span><span class="hidden sm:inline">Posiciones</span>
+          <span class="text-sm">🏆</span><span class="hidden md:inline">Posiciones</span>
         </button>
         <button onclick="shareOrCopySummary()"
           class="h-9 min-w-[36px] px-2 sm:px-3 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95 transition flex items-center justify-center gap-1.5"
           title="Compartir o copiar resultados" aria-label="Compartir">
-          <span class="text-sm">📋</span><span class="hidden md:inline">Copiar</span>
+          <span class="text-sm">📋</span><span class="hidden lg:inline">Copiar</span>
         </button>
         <button id="btn-theme" onclick="toggleTheme()"
           class="h-9 w-9 rounded-lg text-sm border border-[var(--border)] bg-[var(--content)] active:scale-95 transition flex items-center justify-center"
@@ -211,16 +226,36 @@
           🌙
         </button>
         <button onclick="openSetupModal()"
-          class="h-9 px-2.5 sm:px-3.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95 transition flex items-center justify-center gap-1">
+          class="host-only h-9 px-2.5 sm:px-3.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95 transition flex items-center justify-center gap-1">
           <span>＋</span><span>Nuevo</span>
         </button>
       </div>
     </header>
 
-    <!-- Status Strip: Mobile-first 2-zone toolbar -->
-    <section id="status-bar" class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-2.5 sm:px-4 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs shrink-0">
-      <!-- Row 1 on mobile: Turn + Progress -->
-      <div class="flex items-center justify-between sm:justify-start gap-2">
+    <!-- Viewer Live Banner (only visible when watching a remote session) -->
+    <section id="viewer-banner" class="hidden bg-[var(--card)] border border-[var(--success)] rounded-xl px-3 py-2 items-center justify-between gap-2 text-xs shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="viewer-status-dot" class="w-2.5 h-2.5 rounded-full bg-[var(--success)] pulse-dot shrink-0"></span>
+        <div class="min-w-0">
+          <span id="viewer-status-text" class="font-semibold truncate block">Viendo en vivo</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-viewer-reconnect" type="button" onclick="reconnectViewer()"
+          class="hidden px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95">
+          Reconectar
+        </button>
+        <button type="button" onclick="leaveLiveSession()"
+          class="px-2.5 py-1 rounded-lg font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--error)] active:scale-95">
+          Salir
+        </button>
+      </div>
+    </section>
+
+    <!-- Status Strip: Slim single-row turn bar + collapsible config -->
+    <section id="status-bar" class="host-only bg-[var(--card)] border border-[var(--border)] rounded-xl px-2.5 sm:px-4 py-1.5 flex flex-col gap-2 text-xs shrink-0">
+      <!-- Always-visible slim Turn Row -->
+      <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="text-[var(--muted-foreground)] shrink-0">Turno:</span>
           <button type="button" onclick="prevTurn()"
@@ -229,7 +264,7 @@
             ←
           </button>
           <button type="button" onclick="scrollToCurrentTurn()"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] max-w-[125px] sm:max-w-[180px] active:scale-95 transition min-w-0"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] max-w-[130px] sm:max-w-[200px] active:scale-95 transition min-w-0"
             title="Ir a la columna del jugador actual">
             <span id="current-turn-badge" class="truncate">—</span>
           </button>
@@ -240,20 +275,28 @@
           </button>
         </div>
 
-        <span id="progress-label" class="font-mono tabular-nums text-[11px] sm:text-xs text-[var(--muted-foreground)] shrink-0 sm:hidden">
-          0/99
-        </span>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="progress-label" class="font-mono tabular-nums text-[11px] sm:text-xs text-[var(--muted-foreground)]">
+            0/44
+          </span>
+          <span id="progress-label-desktop" class="hidden"></span>
+          <button id="btn-toggle-config" type="button" onclick="toggleQuickConfig()"
+            class="h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)] active:scale-95 transition flex items-center justify-center gap-1"
+            title="Ajustes rápidos de jugadores y turno" aria-label="Ajustes rápidos">
+            <span>⚙️</span>
+          </button>
+        </div>
       </div>
 
-      <!-- Row 2 on mobile: Player Count + Edit + Auto-turn + Progress(desktop) -->
-      <div class="flex items-center justify-between sm:justify-end gap-2 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-[var(--border)]">
+      <!-- Collapsible Quick Config Row (hidden once configured to maximize board space) -->
+      <div id="quick-config-row" class="hidden items-center justify-between gap-2 pt-2 border-t border-[var(--border)] flex-wrap">
         <div class="flex items-center gap-1.5">
           <div class="inline-flex items-center gap-1 bg-[var(--content)] border border-[var(--border)] rounded-lg px-1.5 py-0.5">
-            <span class="text-[var(--muted-foreground)] text-[11px] hidden xs:inline">Jug.</span>
+            <span class="text-[var(--muted-foreground)] text-[11px]">Jug.</span>
             <button type="button" onclick="changePlayerCount(-1)" id="btn-dec-players"
               class="w-7 h-7 rounded-md border border-[var(--border)] bg-[var(--card)] font-bold text-sm active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed transition flex items-center justify-center"
               title="Quitar último jugador" aria-label="Quitar jugador">−</button>
-            <span id="player-count-display" class="w-5 text-center font-bold tabular-nums text-xs">9</span>
+            <span id="player-count-display" class="w-5 text-center font-bold tabular-nums text-xs">4</span>
             <button type="button" onclick="changePlayerCount(1)" id="btn-inc-players"
               class="w-7 h-7 rounded-md border border-[var(--border)] bg-[var(--card)] font-bold text-sm active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed transition flex items-center justify-center"
               title="Agregar jugador (máx. 9)" aria-label="Agregar jugador">+</button>
@@ -265,16 +308,23 @@
           </button>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          <label class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)] cursor-pointer py-1">
-            <input id="auto-turn-toggle" type="checkbox" class="accent-[var(--primary)] w-4 h-4 rounded" onchange="toggleAutoTurn(this.checked)" />
-            <span class="whitespace-nowrap">Auto-turno</span>
-          </label>
-          <span id="progress-label-desktop" class="hidden sm:inline font-mono tabular-nums text-[var(--muted-foreground)]">
-            0 / 99
-          </span>
-        </div>
+        <label class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)] cursor-pointer py-1">
+          <input id="auto-turn-toggle" type="checkbox" class="accent-[var(--primary)] w-4 h-4 rounded" onchange="toggleAutoTurn(this.checked)" />
+          <span class="whitespace-nowrap">Auto-turno</span>
+        </label>
       </div>
+    </section>
+
+    <!-- Mini Leaderboard Strip (Top Winners Live) -->
+    <section id="mini-leaderboard" class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-2 sm:px-3 py-1.5 flex items-center gap-2 shrink-0">
+      <div id="mini-leaderboard-list" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 py-0.5">
+        <!-- Populated by JS -->
+      </div>
+      <button type="button" onclick="openRankingModal()"
+        class="shrink-0 h-7 px-2 rounded-lg text-[11px] font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)] active:scale-95 transition flex items-center gap-0.5"
+        title="Ver todas las posiciones">
+        <span>Podio</span><span>›</span>
+      </button>
     </section>
 
     <!-- Main Scoreboard Table (fills remaining viewport height) -->
@@ -301,7 +351,7 @@
     <!-- Compact Footer -->
     <footer class="flex items-center justify-between gap-2 text-[11px] sm:text-xs text-[var(--muted-foreground)] px-1 shrink-0">
       <span id="rules-badge" class="truncate"></span>
-      <button type="button" onclick="openRematchModal()" class="text-[var(--foreground)] font-medium underline underline-offset-2 shrink-0 py-0.5 active:opacity-70">
+      <button type="button" onclick="openRematchModal()" class="host-only text-[var(--foreground)] font-medium underline underline-offset-2 shrink-0 py-0.5 active:opacity-70">
         Revancha
       </button>
     </footer>
@@ -434,7 +484,7 @@
         <button type="button" onclick="shareOrCopySummary()" class="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl text-xs font-medium border border-[var(--border)] bg-[var(--content)] active:scale-95">
           📋 Compartir
         </button>
-        <button type="button" onclick="closeRankingModal(); openRematchModal();" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95">
+        <button type="button" onclick="closeRankingModal(); openRematchModal();" class="host-only flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95">
           🔄 Revancha
         </button>
       </div>
@@ -495,6 +545,119 @@
         <button type="button" onclick="confirmRematch(); closeRematchModal();" class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95">
           🔄 Sí, revancha
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Session Modal (Wi-Fi & Internet Real-Time Viewer) -->
+  <div id="live-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/55 sm:p-4" onclick="if(event.target===this) closeLiveModal()">
+    <div class="animate-sheet w-full max-w-md max-h-[88dvh] flex flex-col bg-[var(--card)] border-t sm:border border-[var(--border)] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-4 pt-3 pb-2 border-b border-[var(--border)] shrink-0">
+        <div class="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-2 sm:hidden"></div>
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold">📡 Sesión en Vivo</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Funciona por Wi-Fi local e Internet en tiempo real</p>
+          </div>
+          <button type="button" onclick="closeLiveModal()" class="w-9 h-9 rounded-xl border border-[var(--border)] flex items-center justify-center text-sm bg-[var(--content)] active:scale-95">✕</button>
+        </div>
+      </div>
+
+      <div class="p-4 space-y-4 overflow-y-auto flex-1 modal-safe-bottom sm:pb-4">
+        <!-- Idle View: Start Host OR Join as Viewer -->
+        <div id="live-view-idle" class="space-y-4">
+          <div class="p-3.5 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-2.5">
+            <div class="flex items-start gap-2.5">
+              <span class="text-lg leading-none">📤</span>
+              <div class="space-y-0.5">
+                <div class="text-sm font-bold">Transmitir esta planilla</div>
+                <p class="text-xs text-[var(--muted-foreground)]">
+                  Generá un código y QR para que otros celulares sigan los puntajes en vivo sin poder editarlos.
+                </p>
+              </div>
+            </div>
+            <button type="button" onclick="startHostingLive()"
+              class="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95 transition">
+              📡 Crear sala en vivo
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-2.5">
+            <div class="flex items-start gap-2.5">
+              <span class="text-lg leading-none">👀</span>
+              <div class="space-y-0.5">
+                <div class="text-sm font-bold">Ver la partida de otro</div>
+                <p class="text-xs text-[var(--muted-foreground)]">
+                  Ingresá el código de 4 dígitos de la sala para mirar en vivo.
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="join-room-input" type="text" inputmode="numeric" maxlength="6" placeholder="Ej: 4821"
+                onkeydown="if(event.key==='Enter') joinLiveFromInput()"
+                class="flex-1 px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] font-mono font-bold tracking-widest text-center uppercase focus:outline-none focus:border-[var(--primary)]" />
+              <button type="button" onclick="joinLiveFromInput()"
+                class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[var(--foreground)] text-[var(--background)] active:scale-95 transition shrink-0">
+                Unirme
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hosting Active View -->
+        <div id="live-view-host" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-[var(--success)]" style="background: var(--success-soft)">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[var(--success)] pulse-dot"></span>
+              <span id="host-status-text" class="text-xs font-bold text-[var(--success)]">Conectando...</span>
+            </div>
+            <span id="host-viewers-count" class="text-xs font-semibold tabular-nums">0 mirando</span>
+          </div>
+
+          <div class="flex flex-col items-center gap-2.5 p-4 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Código de sala</div>
+            <div id="host-room-code" class="text-3xl font-mono font-extrabold tracking-[0.22em] tabular-nums">----</div>
+            <div id="host-qr-box" class="p-2.5 bg-white rounded-xl shadow-sm mt-1"></div>
+            <p class="text-[11px] text-[var(--muted-foreground)] text-center">
+              Escaneá el QR con la cámara de otro celular o compartí el link
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="shareLiveLink()"
+              class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95 transition">
+              🔗 Compartir link
+            </button>
+            <button type="button" onclick="copyLiveLink()"
+              class="py-2.5 px-3 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--content)] active:scale-95 transition">
+              📋 Copiar link
+            </button>
+          </div>
+
+          <button type="button" onclick="stopLiveSession()"
+            class="w-full py-2.5 px-3 rounded-xl text-xs font-semibold border border-[var(--border)] text-[var(--error)] bg-[var(--content)] active:scale-95 transition">
+            Detener transmisión
+          </button>
+        </div>
+
+        <!-- Viewer Active View -->
+        <div id="live-view-viewer" class="hidden space-y-3.5">
+          <div class="p-3.5 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-2 text-center">
+            <div class="text-xs text-[var(--muted-foreground)]">Conectado a la sala</div>
+            <div id="viewer-modal-code" class="text-2xl font-mono font-extrabold tracking-[0.2em]">----</div>
+            <div id="viewer-modal-state" class="text-xs font-medium text-[var(--success)]">Recibiendo puntajes en vivo</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="reconnectViewer()"
+              class="py-2.5 px-3 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--content)] active:scale-95 transition">
+              🔄 Reconectar
+            </button>
+            <button type="button" onclick="leaveLiveSession(); closeLiveModal();"
+              class="py-2.5 px-3 rounded-xl text-xs font-semibold text-[var(--error)] border border-[var(--border)] bg-[var(--content)] active:scale-95 transition">
+              Salir de la sala
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -598,9 +761,13 @@
     }
 
     function saveState() {
+      if (liveMode === 'viewer') return;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
+      if (liveMode === 'host') {
+        broadcastLiveState();
+      }
     }
 
     function calcPlayerTotal(player) {
@@ -632,11 +799,68 @@
         });
     }
 
-    function scrollToCurrentTurn() {
-      const col = document.querySelector(`th[data-player-col="${state.currentTurnIndex}"]`);
+    function scrollToPlayerCol(idx) {
+      const col = document.querySelector(`th[data-player-col="${idx}"]`);
       if (col) {
         col.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
       }
+    }
+
+    function scrollToCurrentTurn() {
+      scrollToPlayerCol(state.currentTurnIndex);
+    }
+
+    function renderMiniLeaderboard() {
+      const container = document.getElementById('mini-leaderboard-list');
+      if (!container) return;
+      const rankings = getRankings();
+      const cats = getCategories();
+      const hasScores = rankings.some(r => r.total > 0 || r.servidaWin);
+      const allDone = state.players.length > 0 && state.players.every(p => countFilled(p) === cats.length);
+      const servidaWin = rankings.some(r => r.servidaWin);
+      const isFinished = allDone || servidaWin;
+
+      container.innerHTML = '';
+
+      if (!hasScores) {
+        const empty = document.createElement('div');
+        empty.className = 'flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground)] px-1 whitespace-nowrap';
+        empty.innerHTML = '<span>🏆</span><span>Podio en vivo · Tocá una celda para empezar</span>';
+        container.appendChild(empty);
+        return;
+      }
+
+      const topList = rankings.slice(0, Math.min(3, rankings.length));
+      const topScore = rankings[0].total;
+      const medals = ['🥇', '🥈', '🥉'];
+
+      topList.forEach((r, idx) => {
+        const isFirst = r.servidaWin || (idx === 0) || (!rankings[0].servidaWin && r.total === topScore && topScore > 0);
+        const medal = isFirst ? (isFinished ? '🏆' : '🥇') : (medals[idx] || `${idx + 1}°`);
+        const color = PLAYER_COLORS[r.index % PLAYER_COLORS.length];
+
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.onclick = () => scrollToPlayerCol(r.index);
+        pill.className = `shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs transition active:scale-95 ${
+          isFirst
+            ? 'border-[var(--primary)] font-bold text-[var(--foreground)]'
+            : 'border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]'
+        }`;
+        if (isFirst) {
+          pill.style.backgroundColor = isFinished ? 'var(--success-soft)' : 'var(--primary-soft)';
+          if (isFinished) pill.style.borderColor = 'var(--success)';
+        }
+        pill.innerHTML = `
+          <span class="text-xs leading-none">${medal}</span>
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${color}"></span>
+          <span class="max-w-[76px] sm:max-w-[110px] truncate font-semibold">${escapeHtml(r.name)}</span>
+          <span class="tabular-nums font-bold ${isFirst ? (isFinished ? 'text-[var(--success)]' : 'text-[var(--primary)]') : 'text-[var(--muted-foreground)]'}">
+            ${r.servidaWin ? '★' : ''}${r.total}
+          </span>
+        `;
+        container.appendChild(pill);
+      });
     }
 
     function render() {
@@ -658,6 +882,8 @@
       document.getElementById('player-count-display').textContent = state.players.length;
       document.getElementById('btn-dec-players').disabled = state.players.length <= 2;
       document.getElementById('btn-inc-players').disabled = state.players.length >= 9;
+
+      renderMiniLeaderboard();
 
       const totals = state.players.map(calcPlayerTotal);
       const maxTotal = Math.max(...totals, 0);
@@ -798,6 +1024,10 @@
     }
 
     function openScoreModal(playerIndex, catId) {
+      if (liveMode === 'viewer') {
+        showToast('Modo espectador (solo lectura)');
+        return;
+      }
       activeCell = { playerIndex, catId };
       const player = state.players[playerIndex];
       const cat = ALL_CATEGORIES.find(c => c.id === catId);
@@ -948,6 +1178,10 @@
     }
 
     function setTurn(idx) {
+      if (liveMode === 'viewer') {
+        scrollToPlayerCol(idx);
+        return;
+      }
       state.currentTurnIndex = idx;
       saveState();
       render();
@@ -957,6 +1191,19 @@
     function toggleAutoTurn(checked) {
       state.autoAdvanceTurn = checked;
       saveState();
+    }
+
+    function toggleQuickConfig() {
+      const row = document.getElementById('quick-config-row');
+      const btn = document.getElementById('btn-toggle-config');
+      if (!row) return;
+      const isHidden = row.classList.contains('hidden');
+      row.classList.toggle('hidden', !isHidden);
+      row.classList.toggle('flex', isHidden);
+      if (btn) {
+        btn.style.borderColor = isHidden ? 'var(--primary)' : '';
+        btn.style.backgroundColor = isHidden ? 'var(--primary-soft)' : '';
+      }
     }
 
     // Setup Modal
@@ -1236,6 +1483,7 @@
     let editNames = Array.from({ length: 9 }, (_, i) => `Jugador ${i + 1}`);
 
     function openEditPlayersModal(focusIdx = null) {
+      if (liveMode === 'viewer') return;
       editCount = state.players.length;
       for (let i = 0; i < 9; i++) {
         editNames[i] = state.players[i] ? state.players[i].name : `Jugador ${i + 1}`;
@@ -1322,6 +1570,388 @@
       showToast('Jugadores actualizados');
     }
 
+    // =========================================================
+    // Live Session (WebRTC P2P via PeerJS: Wi-Fi LAN + Internet)
+    // =========================================================
+    const PEER_PREFIX = 'generala-ar-v1-';
+    let liveMode = 'none'; // 'none' | 'host' | 'viewer'
+    let livePeer = null;
+    let liveRoomCode = '';
+    let viewerConns = new Set();
+    let hostConn = null;
+    let qrInstance = null;
+
+    function getLiveShareUrl(code) {
+      const url = new URL(window.location.href);
+      url.search = '';
+      url.hash = '';
+      url.searchParams.set('sala', code);
+      return url.toString();
+    }
+
+    function openLiveModal() {
+      updateLiveUI();
+      const modal = document.getElementById('live-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeLiveModal() {
+      const modal = document.getElementById('live-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateLiveUI() {
+      const isViewer = liveMode === 'viewer';
+      const isHost = liveMode === 'host';
+
+      document.querySelectorAll('.host-only').forEach(el => {
+        el.classList.toggle('hidden', isViewer);
+      });
+
+      const viewerBanner = document.getElementById('viewer-banner');
+      if (isViewer) {
+        viewerBanner.classList.remove('hidden');
+        viewerBanner.classList.add('flex');
+      } else {
+        viewerBanner.classList.add('hidden');
+        viewerBanner.classList.remove('flex');
+      }
+
+      // Header live button styling
+      const btnLive = document.getElementById('btn-live');
+      const btnLiveIcon = document.getElementById('btn-live-icon');
+      const btnLiveLabel = document.getElementById('btn-live-label');
+      if (isHost) {
+        btnLive.style.borderColor = 'var(--success)';
+        btnLive.style.backgroundColor = 'var(--success-soft)';
+        btnLiveIcon.textContent = '🟢';
+        btnLiveLabel.textContent = `${liveRoomCode} (${viewerConns.size})`;
+        btnLiveLabel.classList.remove('hidden');
+      } else if (isViewer) {
+        btnLive.style.borderColor = 'var(--success)';
+        btnLive.style.backgroundColor = 'var(--success-soft)';
+        btnLiveIcon.textContent = '👀';
+        btnLiveLabel.textContent = `Sala ${liveRoomCode}`;
+        btnLiveLabel.classList.remove('hidden');
+      } else {
+        btnLive.style.borderColor = '';
+        btnLive.style.backgroundColor = '';
+        btnLiveIcon.textContent = '📡';
+        btnLiveLabel.textContent = 'En vivo';
+        btnLiveLabel.classList.add('hidden');
+        btnLiveLabel.classList.add('sm:inline');
+      }
+
+      // Modal subviews
+      document.getElementById('live-view-idle').classList.toggle('hidden', liveMode !== 'none');
+      document.getElementById('live-view-host').classList.toggle('hidden', !isHost);
+      document.getElementById('live-view-viewer').classList.toggle('hidden', !isViewer);
+
+      if (isHost) {
+        document.getElementById('host-room-code').textContent = liveRoomCode;
+        document.getElementById('host-viewers-count').textContent =
+          `${viewerConns.size} ${viewerConns.size === 1 ? 'mirando' : 'mirando'}`;
+      }
+      if (isViewer) {
+        document.getElementById('viewer-modal-code').textContent = liveRoomCode;
+      }
+    }
+
+    function renderHostQR(code) {
+      const box = document.getElementById('host-qr-box');
+      if (!box) return;
+      box.innerHTML = '';
+      if (typeof QRCode === 'undefined') {
+        box.innerHTML = '<span class="text-xs text-slate-500">QR no disponible offline</span>';
+        return;
+      }
+      qrInstance = new QRCode(box, {
+        text: getLiveShareUrl(code),
+        width: 168,
+        height: 168,
+        colorDark: '#0f172a',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    }
+
+    function getShareableSnapshot() {
+      return {
+        players: state.players,
+        includeDouble: state.includeDouble,
+        servidaWins: state.servidaWins,
+        currentTurnIndex: state.currentTurnIndex
+      };
+    }
+
+    function broadcastLiveState() {
+      if (liveMode !== 'host' || viewerConns.size === 0) return;
+      const payload = { type: 'state', state: getShareableSnapshot(), ts: Date.now() };
+      viewerConns.forEach(conn => {
+        if (conn.open) {
+          try { conn.send(payload); } catch (e) {}
+        }
+      });
+    }
+
+    function startHostingLive() {
+      if (typeof Peer === 'undefined') {
+        showToast('Se necesita conexión para transmitir en vivo');
+        return;
+      }
+      cleanupPeer();
+      liveRoomCode = String(Math.floor(1000 + Math.random() * 9000));
+      liveMode = 'host';
+      viewerConns.clear();
+      updateLiveUI();
+      document.getElementById('host-status-text').textContent = 'Creando sala...';
+      renderHostQR(liveRoomCode);
+
+      try {
+        livePeer = new Peer(PEER_PREFIX + liveRoomCode, { debug: 0 });
+      } catch (e) {
+        showToast('No se pudo iniciar la sala');
+        stopLiveSession();
+        return;
+      }
+
+      livePeer.on('open', () => {
+        document.getElementById('host-status-text').textContent = 'Transmitiendo en vivo';
+        updateLiveUI();
+        showToast(`Sala ${liveRoomCode} activa en vivo`);
+      });
+
+      livePeer.on('connection', (conn) => {
+        conn.on('open', () => {
+          viewerConns.add(conn);
+          updateLiveUI();
+          try {
+            conn.send({ type: 'state', state: getShareableSnapshot(), ts: Date.now() });
+          } catch (e) {}
+        });
+        conn.on('close', () => {
+          viewerConns.delete(conn);
+          updateLiveUI();
+        });
+        conn.on('error', () => {
+          viewerConns.delete(conn);
+          updateLiveUI();
+        });
+      });
+
+      livePeer.on('disconnected', () => {
+        if (liveMode === 'host' && livePeer && !livePeer.destroyed) {
+          document.getElementById('host-status-text').textContent = 'Reconectando...';
+          setTimeout(() => {
+            if (livePeer && !livePeer.destroyed) {
+              try { livePeer.reconnect(); } catch (e) {}
+            }
+          }, 1500);
+        }
+      });
+
+      livePeer.on('error', (err) => {
+        if (err && err.type === 'unavailable-id') {
+          startHostingLive();
+          return;
+        }
+        document.getElementById('host-status-text').textContent = 'Error de conexión';
+        showToast('Error al conectar la sala');
+      });
+    }
+
+    function joinLiveFromInput() {
+      const inp = document.getElementById('join-room-input');
+      const code = (inp ? inp.value : '').trim().replace(/\D/g, '');
+      if (code.length < 4) {
+        showToast('Ingresá el código de 4 dígitos');
+        return;
+      }
+      closeLiveModal();
+      joinLiveSession(code);
+    }
+
+    function joinLiveSession(code) {
+      if (typeof Peer === 'undefined') {
+        showToast('Se necesita conexión para ver en vivo');
+        return;
+      }
+      cleanupPeer();
+      liveRoomCode = String(code).trim();
+      liveMode = 'viewer';
+      updateLiveUI();
+      setViewerStatus('connecting', `Conectando a sala ${liveRoomCode}...`);
+
+      // Update URL without reload
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('sala', liveRoomCode);
+        window.history.replaceState({}, '', u.toString());
+      } catch (e) {}
+
+      try {
+        livePeer = new Peer(undefined, { debug: 0 });
+      } catch (e) {
+        setViewerStatus('error', 'No se pudo conectar');
+        return;
+      }
+
+      livePeer.on('open', () => {
+        hostConn = livePeer.connect(PEER_PREFIX + liveRoomCode, { reliable: true });
+        let receivedFirst = false;
+
+        const connectTimeout = setTimeout(() => {
+          if (!receivedFirst && liveMode === 'viewer') {
+            setViewerStatus('error', `No se encontró la sala ${liveRoomCode}`);
+          }
+        }, 9000);
+
+        hostConn.on('open', () => {
+          setViewerStatus('live', `Sala ${liveRoomCode} · Esperando datos...`);
+        });
+
+        hostConn.on('data', (msg) => {
+          if (msg && msg.type === 'state' && msg.state && Array.isArray(msg.state.players)) {
+            receivedFirst = true;
+            clearTimeout(connectTimeout);
+            state.players = msg.state.players;
+            state.includeDouble = !!msg.state.includeDouble;
+            state.servidaWins = !!msg.state.servidaWins;
+            state.currentTurnIndex = msg.state.currentTurnIndex || 0;
+            state.history = [];
+            render();
+            const cur = state.players[state.currentTurnIndex];
+            setViewerStatus('live', `Sala ${liveRoomCode} · Turno: ${cur ? cur.name : '—'}`);
+          }
+        });
+
+        hostConn.on('close', () => {
+          if (liveMode === 'viewer') {
+            setViewerStatus('error', `Sala ${liveRoomCode} desconectada`);
+          }
+        });
+
+        hostConn.on('error', () => {
+          if (liveMode === 'viewer') {
+            setViewerStatus('error', `Error en sala ${liveRoomCode}`);
+          }
+        });
+      });
+
+      livePeer.on('error', () => {
+        if (liveMode === 'viewer') {
+          setViewerStatus('error', `No se pudo conectar a sala ${liveRoomCode}`);
+        }
+      });
+    }
+
+    function setViewerStatus(status, text) {
+      const dot = document.getElementById('viewer-status-dot');
+      const txt = document.getElementById('viewer-status-text');
+      const modalTxt = document.getElementById('viewer-modal-state');
+      const reconBtn = document.getElementById('btn-viewer-reconnect');
+      if (txt) txt.textContent = text;
+      if (modalTxt) modalTxt.textContent = text;
+
+      if (status === 'live') {
+        dot.style.backgroundColor = 'var(--success)';
+        dot.classList.add('pulse-dot');
+        reconBtn.classList.add('hidden');
+      } else if (status === 'connecting') {
+        dot.style.backgroundColor = 'var(--warning)';
+        dot.classList.add('pulse-dot');
+        reconBtn.classList.add('hidden');
+      } else {
+        dot.style.backgroundColor = 'var(--error)';
+        dot.classList.remove('pulse-dot');
+        reconBtn.classList.remove('hidden');
+      }
+    }
+
+    function reconnectViewer() {
+      if (liveRoomCode) {
+        joinLiveSession(liveRoomCode);
+      }
+    }
+
+    function cleanupPeer() {
+      if (hostConn) {
+        try { hostConn.close(); } catch (e) {}
+        hostConn = null;
+      }
+      viewerConns.forEach(c => { try { c.close(); } catch (e) {} });
+      viewerConns.clear();
+      if (livePeer) {
+        try { livePeer.destroy(); } catch (e) {}
+        livePeer = null;
+      }
+    }
+
+    function stopLiveSession() {
+      cleanupPeer();
+      liveMode = 'none';
+      liveRoomCode = '';
+      updateLiveUI();
+      showToast('Transmisión finalizada');
+    }
+
+    function leaveLiveSession() {
+      cleanupPeer();
+      liveMode = 'none';
+      liveRoomCode = '';
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.delete('sala');
+        window.history.replaceState({}, '', u.toString());
+      } catch (e) {}
+      loadState();
+      updateLiveUI();
+      render();
+      showToast('Volviste a tu planilla local');
+    }
+
+    async function shareLiveLink() {
+      if (!liveRoomCode) return;
+      const url = getLiveShareUrl(liveRoomCode);
+      const text = `🎲 Seguí nuestra partida de Generala en vivo (Sala ${liveRoomCode}):`;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'Generala en Vivo', text, url });
+          return;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+      copyLiveLink();
+    }
+
+    async function copyLiveLink() {
+      if (!liveRoomCode) return;
+      const url = getLiveShareUrl(liveRoomCode);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast('Link en vivo copiado');
+          return;
+        } catch (e) {}
+      }
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Link en vivo copiado');
+      } catch (e) {
+        showToast('No se pudo copiar');
+      }
+      document.body.removeChild(ta);
+    }
+
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeScoreModal();
@@ -1329,12 +1959,25 @@
         closeRankingModal();
         closeEditPlayersModal();
         closeRematchModal();
+        closeLiveModal();
       }
     });
 
     updateThemeButton();
     loadState();
     render();
+    updateLiveUI();
+
+    // Auto-join live room if ?sala=XXXX is in the URL
+    (function checkInitialRoomParam() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const room = params.get('sala');
+        if (room && room.trim().length >= 4) {
+          joinLiveSession(room.trim());
+        }
+      } catch (e) {}
+    })();
   </script>
 </body>
 </html>
